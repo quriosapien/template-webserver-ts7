@@ -22,7 +22,7 @@ npm run dev                  # http://localhost:3000/api/health
 
 ## Before pushing
 
-Run the same checks CI runs, in order:
+Run these before pushing. CI only runs lint and build, so typecheck and tests are on you:
 
 ```bash
 npm run lint         # Biome: lint + format + import order
@@ -36,8 +36,8 @@ issues are fixed before you even get to `npm run lint`.
 
 ## What CI checks
 
-`.github/workflows/ci.yml` runs, on every push to `main` and every PR: lint → typecheck → build →
-test with coverage thresholds enforced (see `vitest.config.ts`).
+`.github/workflows/ci.yml` runs, on every push to `main` and every PR: lint → build. The build
+(tsdown) does not typecheck, so run `npm run typecheck` and `npm run test:coverage` locally.
 
 ## PR checklist
 
