@@ -56,6 +56,21 @@ APP_ENV=test npm start      # loads .env.test
 
 Only `.env.example` is committed; the per-stage files are git-ignored.
 
+### CORS and reverse proxies
+
+Set both of these when deploying. A malformed value stops the app at startup.
+
+| Variable       | Values                                                                                                                  | Default                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `CORS_ORIGINS` | Comma-separated exact origins, e.g. `https://app.example.com,http://localhost:5173`. Empty = no cross-origin access.    | `http://localhost:5173`; no cross-origin access when `NODE_ENV=production` |
+| `TRUST_PROXY`  | `false`, a hop count (`1`, `2`), or a comma-separated list of IPs, CIDR ranges, `loopback`, `linklocal`, `uniquelocal`. | `false` (trust nothing)                                                    |
+
+- **`CORS_ORIGINS`** has no wildcard support. Requests without an `Origin` header (curl,
+  server-to-server) are not affected by it.
+- **`TRUST_PROXY`** decides where `req.ip` comes from. Behind a load balancer, leaving it `false` puts
+  every client in one rate-limit bucket. Use the exact number of proxies in front of the app: too high
+  a count lets clients spoof their address. `true` is rejected for the same reason.
+
 ## Project structure
 
 ```

@@ -96,4 +96,82 @@ describe('config/env', () => {
     expect(config.RATE_LIMIT_WINDOW_MS).toBe(60000);
     expect(config.RATE_LIMIT_MAX).toBe(10);
   });
+
+  describe('CORS_ORIGINS', () => {
+    it.each([
+      ['development', ['http://localhost:5173']],
+      ['test', ['http://localhost:5173']],
+      ['production', []],
+    ])('defaults by NODE_ENV when unset: %s', async (nodeEnv, expected) => {
+      stubRequiredEnv({ NODE_ENV: nodeEnv, CORS_ORIGINS: undefined });
+
+      const { config } = await import('@/config/env');
+
+      expect(config.CORS_ORIGINS).toEqual(expected);
+    });
+
+    it('splits and trims a comma-separated list', async () => {
+      stubRequiredEnv({ CORS_ORIGINS: 'https://app.example.com, http://localhost:5173' });
+
+      const { config } = await import('@/config/env');
+
+      expect(config.CORS_ORIGINS).toEqual(['https://app.example.com', 'http://localhost:5173']);
+    });
+
+    it('treats an empty value as no cross-origin access', async () => {
+      stubRequiredEnv({ CORS_ORIGINS: '' });
+
+      const { config } = await import('@/config/env');
+
+      expect(config.CORS_ORIGINS).toEqual([]);
+    });
+
+    it.each([
+      'app.example.com',
+      'https://app.example.com/',
+      'https://app.example.com/path',
+      'ftp://app.example.com',
+      '*',
+      'https://app.example.com,*',
+      'https://*.example.com',
+      'https://app.example.com,',
+    ])('rejects %s', async (value) => {
+      stubRequiredEnv({ CORS_ORIGINS: value });
+
+      await expect(import('@/config/env')).rejects.toThrow(/CORS_ORIGINS: .*exact origin/);
+    });
+  });
+
+  describe('TRUST_PROXY', () => {
+    it.each([
+      [undefined, false],
+      ['', false],
+      ['false', false],
+      ['1', 1],
+      ['2', 2],
+      ['loopback', ['loopback']],
+      ['loopback, 10.0.0.0/8, fc00::/7', ['loopback', '10.0.0.0/8', 'fc00::/7']],
+    ])('parses %s', async (value, expected) => {
+      stubRequiredEnv({ TRUST_PROXY: value });
+
+      const { config } = await import('@/config/env');
+
+      expect(config.TRUST_PROXY).toEqual(expected);
+    });
+
+    it('rejects a bare true and points to a hop count', async () => {
+      stubRequiredEnv({ TRUST_PROXY: 'true' });
+
+      await expect(import('@/config/env')).rejects.toThrow(/TRUST_PROXY: .*hop count/);
+    });
+
+    it.each(['0', '-1', '1.5', 'proxy.internal', '10.0.0.0/33', '0.0.0.0/0', '::/0', 'loopback,'])(
+      'rejects %s',
+      async (value) => {
+        stubRequiredEnv({ TRUST_PROXY: value });
+
+        await expect(import('@/config/env')).rejects.toThrow(/TRUST_PROXY: /);
+      },
+    );
+  });
 });

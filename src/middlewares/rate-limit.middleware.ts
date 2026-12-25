@@ -1,4 +1,4 @@
-import rateLimit, { type RateLimitExceededEventHandler } from 'express-rate-limit';
+import { type RateLimitExceededEventHandler, rateLimit } from 'express-rate-limit';
 import { HttpStatus } from '@/constants';
 import { failure } from '@/helpers/response.helper';
 

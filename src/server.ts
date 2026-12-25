@@ -14,10 +14,12 @@ export function createServer(container: Container): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  // Decides which X-Forwarded-For hops count towards req.ip (rate-limit key, logs).
+  app.set('trust proxy', config.TRUST_PROXY);
 
   // Security headers first.
   app.use(helmet());
-  app.use(cors());
+  app.use(cors({ origin: config.CORS_ORIGINS }));
 
   // Per-request id + child logger — must run before anything that can fail
   // (e.g. JSON parsing) so every path that reaches errorHandler has req.log.
