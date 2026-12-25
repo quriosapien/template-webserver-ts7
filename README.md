@@ -68,8 +68,9 @@ Set both of these when deploying. A malformed value stops the app at startup.
 - **`CORS_ORIGINS`** has no wildcard support. Requests without an `Origin` header (curl,
   server-to-server) are not affected by it.
 - **`TRUST_PROXY`** decides where `req.ip` comes from. Behind a load balancer, leaving it `false` puts
-  every client in one rate-limit bucket. Use the exact number of proxies in front of the app: too high
-  a count lets clients spoof their address. `true` is rejected for the same reason.
+  every client in one rate-limit bucket. Use a hop count only when every route into the app passes through
+  exactly that many proxies; on a shorter route clients can spoof their address. If routes differ, list
+  the proxy addresses instead. `true` is rejected for the same reason.
 
 ## Project structure
 
