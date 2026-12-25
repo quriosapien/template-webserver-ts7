@@ -21,6 +21,61 @@ if (existsSync(envFile)) {
 
 const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
 
+const splitList = (value: string): string[] => value.split(',').map((entry) => entry.trim());
+
+/** Vite's dev server, so a local frontend works out of the box. Never applied in production. */
+const DEV_CORS_ORIGINS = ['http://localhost:5173'];
+
+/** Matches what a browser sends in `Origin`: scheme://host[:port], nothing after it. */
+const isExactOrigin = (entry: string): boolean =>
+  /^https?:/.test(entry) && !entry.includes('*') && URL.parse(entry)?.origin === entry;
+
+const corsOrigins = z.string().transform((value, ctx) => {
+  if (value.trim() === '') return [];
+
+  const origins = splitList(value);
+  for (const origin of origins.filter((entry) => !isExactOrigin(entry))) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `"${origin}" is not an exact origin (expected http(s)://host[:port], no trailing slash, path or wildcard)`,
+    });
+  }
+  return origins;
+});
+
+const proxyAddress = z
+  .union([
+    z.enum(['loopback', 'linklocal', 'uniquelocal']),
+    z.ipv4(),
+    z.ipv6(),
+    z.cidrv4(),
+    z.cidrv6(),
+  ])
+  // A /0 range trusts everyone, which is `true` by another name.
+  .refine((entry) => !entry.endsWith('/0'));
+
+/** Parsed into the value Express expects for its `trust proxy` setting. */
+const trustProxy = z.string().transform((value, ctx): false | number | string[] => {
+  const setting = value.trim();
+  if (setting === '' || setting === 'false') return false;
+  if (/^[1-9]\d*$/.test(setting)) return Number(setting);
+
+  const addresses = splitList(setting);
+  if (setting === 'true') {
+    ctx.addIssue({
+      code: 'custom',
+      message:
+        '"true" trusts any client-supplied X-Forwarded-For; use a hop count instead (e.g. 1 for a single load balancer)',
+    });
+  } else if (!addresses.every((address) => proxyAddress.safeParse(address).success)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `"${setting}" is not false, a hop count (1, 2, ...) or a comma-separated list of IPs, CIDR ranges, loopback, linklocal or uniquelocal`,
+    });
+  }
+  return addresses;
+});
+
 /** Single source of truth for every environment variable the app consumes. */
 const envSchema = z.object({
   // Two independent axes, intentionally not derived from each other:
@@ -37,6 +92,8 @@ const envSchema = z.object({
     .positive()
     .default(15 * 60 * 1000),
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  CORS_ORIGINS: corsOrigins.optional(),
+  TRUST_PROXY: trustProxy.default(false),
 
   // PostgreSQL
   POSTGRES_URL: z.url(),
@@ -59,7 +116,13 @@ const envSchema = z.object({
   ELASTICSEARCH_NODE: z.url(),
 });
 
-const parsed = envSchema.safeParse(process.env);
+const parsed = envSchema
+  .transform((env) => ({
+    ...env,
+    // Unset is only permissive in development/test; production has to opt in.
+    CORS_ORIGINS: env.CORS_ORIGINS ?? (env.NODE_ENV === 'production' ? [] : DEV_CORS_ORIGINS),
+  }))
+  .safeParse(process.env);
 
 if (!parsed.success) {
   // Fail fast with a readable report instead of crashing deep inside the app.

@@ -22,6 +22,9 @@ export default defineConfig({
       // Low ceiling so integration tests can trigger a 429 deterministically
       // in a handful of requests instead of the production default (100).
       RATE_LIMIT_MAX: '3',
+      CORS_ORIGINS: 'https://app.example.com',
+      // One trusted hop, so tests can act as different clients via X-Forwarded-For.
+      TRUST_PROXY: '1',
     },
     coverage: {
       provider: 'v8',
