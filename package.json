@@ -58,7 +58,7 @@
     "lefthook": "^2.3.3",
     "pino-pretty": "^13.2.0",
     "supertest": "^7.3.2",
-    "tsdown": "^0.23.12",
+    "tsdown": "^0.23.13",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
